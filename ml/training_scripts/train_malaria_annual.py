@@ -220,6 +220,7 @@ def split_temporel(
 
 def train_malaria_annual_model(
     annees_test: Optional[List[int]] = None,
+    sauvegarder: bool = True,
 ) -> Dict[str, Any]:
     debut = time.time()
     annees_test = annees_test or [2021, 2022, 2023, 2024]
@@ -235,7 +236,7 @@ def train_malaria_annual_model(
 
     result: Dict[str, Any] = {
         "nb_samples": len(X), "nb_features": len(feature_names),
-        "metriques": {}, "valide": False,
+        "metriques": {}, "valide": False, "model_path": None,
     }
 
     if len(X) < 30:
@@ -314,7 +315,69 @@ def train_malaria_annual_model(
     )
     logger.info("Top features (régression incidence) : {}", metriques["top_features"])
 
+    # ── Sauvegarde ──────────────────────────────────────────────
+    # Une fois validé sur le holdout temporel, on réentraîne sur TOUTES
+    # les données (train+test) pour le modèle de production — le split
+    # temporel n'a servi qu'à mesurer une performance honnête, pas à
+    # priver le modèle final de ses années les plus récentes.
+    if sauvegarder and result["valide"]:
+        model_path = _sauvegarder_modele(
+            X, y_inc, y_risk, feature_names, metriques
+        )
+        result["model_path"] = str(model_path)
+        logger.info("💾 Modèle annuel sauvegardé → {}", model_path)
+    else:
+        result["model_path"] = None
+
     return result
+
+
+def _sauvegarder_modele(
+    X: np.ndarray, y_inc: np.ndarray, y_risk: np.ndarray,
+    feature_names: List[str], metriques: Dict[str, Any],
+) -> Path:
+    """
+    Réentraîne sur l'intégralité des données et sauvegarde un artefact
+    unique (joblib) contenant tout ce qu'il faut pour l'inférence :
+    scaler, régresseur, classifieur, noms de features, médianes annuelles
+    (pour reproduire le seuil risque_eleve en inférence), et métadonnées.
+    """
+    import joblib
+    from datetime import datetime as dt
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.ensemble import RandomForestRegressor, RandomForestClassifier
+
+    scaler_final = StandardScaler()
+    X_sc = scaler_final.fit_transform(X)
+
+    reg_final = RandomForestRegressor(n_estimators=300, max_depth=8, random_state=42, n_jobs=-1)
+    reg_final.fit(X_sc, y_inc)
+
+    clf_final = RandomForestClassifier(n_estimators=300, max_depth=6, random_state=42, n_jobs=-1)
+    clf_final.fit(X_sc, y_risk)
+
+    artefact = {
+        "scaler": scaler_final,
+        "regressor": reg_final,
+        "classifier": clf_final,
+        "feature_names": feature_names,
+        "version": f"annual-1.{dt.today().strftime('%Y%m%d')}",
+        "metriques_validation": metriques,
+        "incidence_mediane_globale": round(float(np.median(y_inc)), 4),
+        "entraine_le": dt.utcnow().isoformat(),
+    }
+
+    models_dir = ROOT / "data" / "models"
+    models_dir.mkdir(parents=True, exist_ok=True)
+
+    horodatage = dt.today().strftime("%Y%m%d_%H%M%S")
+    path_timestamp = models_dir / f"malaria_annual_{horodatage}.pkl"
+    path_latest    = models_dir / "malaria_annual_latest.pkl"
+
+    joblib.dump(artefact, path_timestamp)
+    joblib.dump(artefact, path_latest)  # pointeur fixe utilisé par l'API
+
+    return path_timestamp
 
 
 def _parse_args() -> argparse.Namespace:
@@ -322,6 +385,10 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--annees-test", type=int, nargs="+", default=[2021, 2022, 2023, 2024],
         help="Années tenues à l'écart de l'entraînement pour l'évaluation"
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true",
+        help="Évalue sans sauvegarder le modèle sur disque"
     )
     return parser.parse_args()
 
@@ -331,7 +398,7 @@ if __name__ == "__main__":
     setup_logging()
 
     args = _parse_args()
-    result = train_malaria_annual_model(annees_test=args.annees_test)
+    result = train_malaria_annual_model(annees_test=args.annees_test, sauvegarder=not args.dry_run)
 
     print("\n" + "=" * 60)
     print("RÉSULTATS ENTRAÎNEMENT MALARIA ANNUEL (MAP)")

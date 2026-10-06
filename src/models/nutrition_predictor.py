@@ -11,7 +11,7 @@ Features d'entrée (32 features) :
   Nutrition     : gam_historique, sam_historique, score_fcs, hdds, rcsi
   Alimentaire   : prix_riz, prix_manioc, variation_prix_1m
                   dispo_cereales, dispo_legumineuses, dispo_proteines
-  Paludisme     : score_paludisme (output MalariaPredictor — feature croisée)
+  Paludisme     : score_paludisme (output MalariaAnnualPredictor — feature croisée)
   Climatique    : precipitations_30j, temperature_moy, ndvi
   Socio-éco     : indice_vulnerabilite, saison_soudure
   Temporel      : mois_sin, mois_cos, saison_encoded
@@ -69,7 +69,7 @@ NUTRITION_FEATURE_NAMES: List[str] = [
     "dispo_proteines_animales",
     "dispo_legumes",
     "dispo_fruits",
-    # Feature croisée (output MalariaPredictor)
+    # Feature croisée (output MalariaAnnualPredictor)
     "score_paludisme",
     # Climatique
     "precipitations_30j_mm",
@@ -161,6 +161,84 @@ class NutritionPredictor(BasePredictor):
         self._reg = None   # GBRegressor pour prévision GAM %
         self._rf_explainer  = None  # SHAP TreeExplainer (RF)
         self._mlp_explainer = None  # SHAP KernelExplainer (MLP, approx)
+
+    def save(self, path=None):
+        """Surcharge save() pour inclure _mlp et _reg en plus de _rf."""
+        from pathlib import Path as _Path
+        import pickle, json
+        from datetime import datetime
+
+        if path is None:
+            timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+            path = self._model_dir / f"{self.MODEL_NAME}_{timestamp}.pkl"
+
+        path = _Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+        payload = {
+            "model"        : self._model,
+            "rf"           : self._rf,
+            "mlp"          : self._mlp,
+            "reg"          : self._reg,
+            "scaler"       : self._scaler,
+            "feature_names": self._feature_names,
+            "trained_at"   : self._trained_at,
+            "metrics"      : self._metrics,
+            "model_name"   : self.MODEL_NAME,
+            "model_version": self.MODEL_VERSION,
+        }
+
+        with open(path, "wb") as f:
+            pickle.dump(payload, f, protocol=pickle.HIGHEST_PROTOCOL)
+
+        meta_path = path.with_suffix(".json")
+        meta = {
+            "model_name"   : self.MODEL_NAME,
+            "model_version": self.MODEL_VERSION,
+            "trained_at"   : self._trained_at.isoformat() if self._trained_at else None,
+            "metrics"      : self._metrics,
+            "nb_features"  : len(self._feature_names),
+            "feature_names": self._feature_names,
+            "file"         : str(path),
+        }
+        with open(meta_path, "w") as f:
+            json.dump(meta, f, indent=2, ensure_ascii=False)
+
+        from loguru import logger
+        logger.info("NutritionPredictor sauvegardé → {}", path)
+        return path
+
+    @classmethod
+    def load(cls, path):
+        """Surcharge load() pour restaurer _rf, _mlp et _reg."""
+        import pickle
+        from pathlib import Path as _Path
+        from loguru import logger
+
+        path = _Path(path)
+        if not path.exists():
+            raise FileNotFoundError(f"Modèle nutrition introuvable : {path}")
+
+        with open(path, "rb") as f:
+            payload = pickle.load(f)
+
+        instance = cls()
+        instance._model         = payload.get("model")
+        instance._rf            = payload.get("rf") or payload.get("model")
+        instance._mlp           = payload.get("mlp")
+        instance._reg           = payload.get("reg")
+        instance._scaler        = payload.get("scaler")
+        instance._feature_names = payload.get("feature_names", [])
+        instance._trained_at    = payload.get("trained_at")
+        instance._metrics       = payload.get("metrics", {})
+
+        logger.info(
+            "NutritionPredictor chargé — RF:{} MLP:{} REG:{}",
+            instance._rf is not None,
+            instance._mlp is not None,
+            instance._reg is not None,
+        )
+        return instance
 
     def _build_model(self) -> Any:
         """Construit les sous-modèles de l'ensemble."""

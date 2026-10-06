@@ -68,10 +68,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     # 3. Pré-chargement modèles ML (lazy via ModelRegistry)
     try:
-        from src.models.malaria_predictor import MalariaPredictor
+        from src.models.malaria_weekly_predictor import MalariaWeeklyPredictor
         from src.models.nutrition_predictor import NutritionPredictor
 
-        app.state.malaria_model = MalariaPredictor.load_latest()
+        app.state.malaria_model = MalariaWeeklyPredictor.load()
         app.state.nutrition_model = NutritionPredictor.load_latest()
         logger.info("Modèles ML chargés en mémoire")
     except FileNotFoundError:

@@ -73,10 +73,10 @@ def evaluate_malaria_model(
     seuil_classification: float = 0.25,
 ) -> Dict[str, Any]:
     """
-    Évaluation complète du MalariaPredictor.
+    Évaluation complète du MalariaAnnualPredictor.
 
     Args:
-        model                : instance MalariaPredictor entraîné
+        model                : instance MalariaAnnualPredictor entraîné
         X_test               : features jeu de test (déjà scalées)
         y_test               : labels continus [0,1]
         feature_names        : noms des features (pour analyse d'importance)
@@ -86,10 +86,10 @@ def evaluate_malaria_model(
         dict avec toutes les métriques et diagnostics
     """
     start = time.time()
-    logger.info("📊 Évaluation MalariaPredictor — {} samples", len(X_test))
+    logger.info("📊 Évaluation MalariaAnnualPredictor — {} samples", len(X_test))
 
     results: Dict[str, Any] = {
-        "modele":       "MalariaPredictor",
+        "modele":       "MalariaAnnualPredictor",
         "date_eval":    datetime.utcnow().isoformat(),
         "nb_samples":   len(X_test),
     }
@@ -995,14 +995,14 @@ if __name__ == "__main__":
 
         try:
             if nom_modele == "malaria":
-                from src.models.malaria_predictor import MalariaPredictor
+                from src.models.malaria_annual_predictor import MalariaAnnualPredictor
                 from ml.training_scripts.train_malaria import _generer_donnees_synthetiques_malaria
                 from sklearn.preprocessing import StandardScaler
 
-                model = MalariaPredictor.load_latest()
+                model = MalariaAnnualPredictor.load_latest()
                 if model is None:
                     logger.info("Aucun modèle sauvegardé — création démo")
-                    model = MalariaPredictor.create_demo_model()
+                    model = MalariaAnnualPredictor.create_demo_model()
 
                 X, y, fn = _generer_donnees_synthetiques_malaria()
                 sc = StandardScaler()

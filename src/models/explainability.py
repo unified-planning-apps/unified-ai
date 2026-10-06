@@ -42,8 +42,8 @@ class SHAPExplainer:
       - KernelExplainer (tout modèle) — approx, lent, utilisé pour MLP
 
     Usage (appelé par predictions.py router) :
-        from src.models.malaria_predictor import MalariaPredictor
-        model = MalariaPredictor.load_latest()
+        from src.models.malaria_predictor import MalariaAnnualPredictor
+        model = MalariaAnnualPredictor.load_latest()
         explainer = SHAPExplainer(model)
         result = explainer.explain(features, region_id="MDG-ANA")
     """
@@ -54,7 +54,7 @@ class SHAPExplainer:
     def __init__(self, model):
         """
         Args:
-            model : instance de BasePredictor (MalariaPredictor ou NutritionPredictor)
+            model : instance de BasePredictor (MalariaAnnualPredictor ou NutritionPredictor)
         """
         self._model       = model
         self._explainer   = None

@@ -231,10 +231,10 @@ class ReportGenerator:
 
             # Prédiction ML (si modèle disponible)
             try:
-                from src.models.malaria_predictor import MalariaPredictor
+                from src.models.malaria_annual_predictor import MalariaAnnualPredictor
                 from src.preprocessing.feature_engineering import FeatureEngineer
 
-                model = MalariaPredictor.load_latest()
+                model = MalariaAnnualPredictor.load_latest()
                 if model and region_id:
                     engineer = FeatureEngineer()
                     features = await engineer.build_malaria_features(region_id)

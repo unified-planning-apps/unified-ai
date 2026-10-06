@@ -157,6 +157,9 @@ class Settings(BaseSettings):
     app_secret_key: str = Field(default="change-me", alias="APP_SECRET_KEY")
     api_version: str = Field(default="v1", alias="API_VERSION")
 
+    # OpenAI
+    openai_api_key: str = Field(default="", alias="OPENAI_API_KEY")
+
     # Server
     host: str = Field(default="0.0.0.0", alias="HOST")
     port: int = Field(default=8000, alias="PORT")
