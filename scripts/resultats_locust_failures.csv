@@ -1,0 +1,4 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+GET,GET /paludisme/carte-risque,"ConnectionResetError(104, 'Connection reset by peer')",1,2026-11-14T20:04:48Z,2026-11-14T20:04:48Z
+GET,GET /nutrition/risque/{region},"ConnectionResetError(104, 'Connection reset by peer')",1,2026-11-14T20:04:55Z,2026-11-14T20:04:55Z
+GET,GET /paludisme/carte-risque,RemoteDisconnected('Remote end closed connection without response'),1,2026-11-14T20:04:13Z,2026-11-14T20:04:13Z

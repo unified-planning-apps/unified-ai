@@ -157,6 +157,13 @@ class Settings(BaseSettings):
     app_secret_key: str = Field(default="change-me", alias="APP_SECRET_KEY")
     api_version: str = Field(default="v1", alias="API_VERSION")
 
+    # Africa's Talking
+    at_username: str = Field(default="sandbox", alias="AT_USERNAME")
+    at_api_key:  str = Field(default="",        alias="AT_API_KEY")
+    at_sender_id: str = Field(default="HealthShield", alias="AT_SENDER_ID")
+
+    # MMS Duck
+    mmsduck_api_key: str = Field(default="", alias="MMSDUCK_API_KEY")
     # OpenAI
     openai_api_key: str = Field(default="", alias="OPENAI_API_KEY")
 

@@ -1,7 +1,7 @@
 {
   "model_name": "nutrition",
   "model_version": "1.1.0",
-  "trained_at": "2026-09-14T21:40:12.381786",
+  "trained_at": "2026-11-04T07:34:18.943882",
   "metrics": {
     "auc_roc": 0.9891,
     "f1_score": 0.9657,
@@ -47,5 +47,5 @@
     "densite_population_norm",
     "pct_enfants_5ans"
   ],
-  "file": "/home/natacha/unicef/data/models/nutrition_20260914_214044.pkl"
+  "file": "/home/natacha/unicef/data/models/nutrition_20261104_073451.pkl"
 }

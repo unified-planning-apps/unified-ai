@@ -21,3 +21,12 @@ def pytest_configure(config):
         "markers",
         "asyncio: marque un test comme asynchrone (nécessite pytest-asyncio)"
     )
+
+import pytest_asyncio
+
+@pytest_asyncio.fixture(autouse=True)
+async def _reset_db_pool():
+    """Ferme les connexions du pool après chaque test (chaque test a sa propre boucle)."""
+    yield
+    from src.database import engine
+    await engine.dispose()

@@ -64,8 +64,8 @@ class WeatherObservation(Base):
     )
 
     id                    = Column(BigInteger, primary_key=True, autoincrement=True)
-    region_id             = Column(String(20), nullable=False)   # ← aligné fetcher
-    horodatage            = Column(DateTime(timezone=True), nullable=False)  # ← aligné
+    region_id             = Column(String(20), nullable=False)  
+    horodatage            = Column(DateTime(timezone=True), nullable=False) 
     temperature_c         = Column(Float)
     temperature_min_c     = Column(Float)
     temperature_max_c     = Column(Float)
@@ -446,12 +446,12 @@ class MLPrediction(TimestampMixin, Base):
     score_composite      = Column(Numeric(6, 4))
     niveau_alerte_global = Column(String(20))
 
-    # Valeurs réelles (remplies après observation — backtesting)
+    # Valeurs réelles
     valeur_reelle        = Column(Numeric(6, 4))
     erreur_prediction    = Column(Numeric(8, 4))
 
-    payload_json         = Column(JSONB)   # Prédiction complète sérialisée
-    features_json        = Column(JSONB)   # Features utilisées (pour audit)
+    payload_json         = Column(JSONB)   
+    features_json        = Column(JSONB)  
 
 
 # ─────────────────────────────────────────────────────────────────

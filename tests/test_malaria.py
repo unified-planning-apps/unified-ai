@@ -126,7 +126,14 @@ async def client_auth(app_with_mock, auth_token):
 # ─────────────────────────────────────────────────────────────────────────────
 # Tests unitaires — MalariaWeeklyPredictor
 # ─────────────────────────────────────────────────────────────────────────────
-
+def _historique(positivite, population=1_000_000, semaine=38, semaines=8):
+    """8 semaines d'observations : incidence et cas dérivés de la positivité (relation de l'entraînement v6)."""
+    incidence = positivite * 10.0
+    return [
+        {"annee": 2026, "semaine_iso": ((semaine - k - 1) % 52) + 1, "incidence_hebdo": incidence,
+         "taux_positivite": positivite, "cas_confirmes": int(incidence * population / 1000)}
+        for k in range(semaines, 0, -1)
+    ]
 class TestMalariaWeeklyPredictor:
 
     def test_chargement_modele_depuis_pkl(self, predictor):
@@ -163,13 +170,24 @@ class TestMalariaWeeklyPredictor:
 
     def test_prediction_region_endemique_score_eleve(self, predictor):
         """
-        CAS NOMINAL : Sofia (endémicité très élevée) — risque élevé.
+        CAS NOMINAL : Sofia (endémicité très élevée) avec une positivité observée de 45 %.
         Attendu : score_risque > 0.50, niveau ORANGE ou ROUGE.
         """
-        pred = predictor.predict_region("MDG-SOF", semaine_iso=38)
+        pred = predictor.predict_region("MDG-SOF", semaine_iso=38, historique=_historique(0.45))
 
         assert pred["score_risque"] > 0.50
         assert pred["niveau_alerte"] in ("ORANGE", "ROUGE")
+
+    def test_le_niveau_suit_les_donnees_observees(self, predictor):
+        """
+        CAS NOMINAL : même région, même semaine : une positivité faible donne un risque
+        nettement plus bas qu'une positivité élevée.
+        """
+        bas = predictor.predict_region("MDG-SOF", semaine_iso=38, historique=_historique(0.05))
+        haut = predictor.predict_region("MDG-SOF", semaine_iso=38, historique=_historique(0.45))
+
+        assert bas["score_risque"] < 0.50 < haut["score_risque"]
+        assert bas["niveau_alerte"] in ("VERT", "JAUNE")
 
     def test_prediction_retourne_probabilites_somme_1(self, predictor):
         """
@@ -236,7 +254,7 @@ class TestMalariaWeeklyPredictor:
         from src.models.malaria_weekly_predictor import _facteur_saisonnalite
         fs_fev  = _facteur_saisonnalite(8)   # février
         fs_aout = _facteur_saisonnalite(32)  # août
-        assert fs_aout > fs_fev  # ← inversé : août > février dans votre modèle
+        assert fs_fev > fs_aout  # ← inversé : août > février dans votre modèle
 
     def test_predict_all_regions_retourne_22_resultats(self, predictor):
         """

@@ -53,7 +53,7 @@ def facteur_saisonnalite(semaine: int) -> float:
     """
     # Courbe sinusoïdale décalée : pic à semaine 8 (mi-février)
     angle = 2 * math.pi * (semaine - 8) / 52
-    base  = 1.0 - 0.65 * math.cos(angle)   # [0.35 .. 1.65]
+    base  = 1.0 + 0.65 * math.cos(angle)   # [0.35 .. 1.65]
     # Bosse secondaire cyclonique (semaines 1-4)
     if semaine <= 4:
         base += 0.15
@@ -88,6 +88,11 @@ REGIONS_DATA: Dict[str, Dict] = {
 ANNEES = list(range(2015, 2025))   # 10 ans = ~520 semaines par région
 
 
+# Recalibration v6: incidence closer to WHO orders of magnitude, realistic test positivity.
+INCIDENCE_SCALE = 0.4   # annual incidences above are multiplied by this factor
+TDR_DIVISOR     = 10.0  # positivity = weekly incidence (per 1000) / 10, capped at 0.85
+
+
 def generer_donnees_hebdomadaires() -> pd.DataFrame:
     """
     Désagrège les données annuelles en semaines avec :
@@ -100,7 +105,7 @@ def generer_donnees_hebdomadaires() -> pd.DataFrame:
     rows  = []
 
     for region_code, rdata in REGIONS_DATA.items():
-        incidence_base = rdata["incidence_moy"]   # pour 1 000 hab / an
+        incidence_base = rdata["incidence_moy"] * INCIDENCE_SCALE   # pour 1 000 hab / an
 
         for annee in ANNEES:
             # Variabilité inter-annuelle (±20%)
@@ -117,11 +122,11 @@ def generer_donnees_hebdomadaires() -> pd.DataFrame:
                 incidence_hebdo  = max(0.0, incidence_hebdo)
 
                 # Cas confirmés estimés
-                cas = int(incidence_hebdo * rdata["pop"] / 1000 / 52)
+                cas = int(incidence_hebdo * rdata["pop"] / 1000)
                 cas = max(0, cas)
 
                 # Taux de positivité TDR estimé (corrélé à l'incidence)
-                tdr_base = min(0.85, incidence_hebdo / 400)
+                tdr_base = min(0.85, incidence_hebdo / TDR_DIVISOR)
                 taux_positivite = max(0.0, tdr_base + rng.uniform(-0.05, 0.05))
 
                 # Variables climatiques synthétiques cohérentes avec la saison
@@ -295,6 +300,7 @@ def main() -> None:
         "explainer"        : explainer,
         "feature_names"    : FEATURE_COLS,
         "niveau_labels"    : {0: "VERT", 1: "JAUNE", 2: "ORANGE", 3: "ROUGE"},
+        "calibration"      : "v6",
         "seuils_risque"    : {"VERT": 0, "JAUNE": 1, "ORANGE": 2, "ROUGE": 3},
         "metriques"        : {
             "accuracy"     : float(acc),

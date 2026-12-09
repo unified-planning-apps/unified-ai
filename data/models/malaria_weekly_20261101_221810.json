@@ -1,8 +1,8 @@
 {
-  "version": "weekly-v1.0-20260914_223233",
+  "version": "weekly-v1.0-20261101_221810",
   "metriques": {
-    "accuracy": 0.9020979020979021,
-    "auc_roc": 0.9854034658917371,
+    "accuracy": 0.8417832167832168,
+    "auc_roc": 0.9619844156074802,
     "n_train": 10296,
     "n_test": 1144,
     "n_features": 20,

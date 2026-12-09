@@ -1,12 +1,12 @@
 {
   "model_card_version": "1.0",
-  "date_generation": "2026-09-14T21:40:44.940925",
+  "date_generation": "2026-11-04T07:34:51.842210",
   "organisation": " ",
   "modele": {
     "nom": "nutrition",
     "version": "1.1.0",
     "type": "ensemble",
-    "date_entrainement": "2026-09-14T21:40:12.381786"
+    "date_entrainement": "2026-11-04T07:34:18.943882"
   },
   "performances": {
     "auc_roc": 0.9891,
@@ -21,7 +21,7 @@
     "cv_auc_std": 0.0014
   },
   "donnees_entrainement": {
-    "periode": "2024-09-15 → 2026-09-15",
+    "periode": "2024-11-04 → 2026-11-04",
     "regions": "22 régions Madagascar",
     "nb_features": 32,
     "features_principales": [

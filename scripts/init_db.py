@@ -34,18 +34,18 @@ async def init_database(drop_all: bool = False) -> None:
                 await conn.execute(text(
                     f'CREATE EXTENSION IF NOT EXISTS "{ext}" CASCADE;'
                 ))
-                logger.info("✅ Extension : {}", ext)
+                logger.info("Extension : {}", ext)
             except Exception as e:
-                logger.warning("⚠️  Extension {} ignorée : {}", ext, e)
+                logger.warning("Extension {} ignorée : {}", ext, e)
 
         # Drop si demandé
         if drop_all:
-            logger.warning("⚠️  Suppression de toutes les tables...")
+            logger.warning("Suppression de toutes les tables...")
             await conn.run_sync(Base.metadata.drop_all)
 
         # Création de toutes les tables définies dans models.py
         await conn.run_sync(Base.metadata.create_all)
-        logger.info("✅ Tables créées depuis models.py")
+        logger.info("Tables créées depuis models.py")
 
         # Vérification
         result = await conn.execute(text(
@@ -58,14 +58,14 @@ async def init_database(drop_all: bool = False) -> None:
             logger.info("   • {}", t)
 
     await engine.dispose()
-    logger.info("✅ Base initialisée avec succès !")
+    logger.info("Base initialisée avec succès !")
 
 
 if __name__ == "__main__":
     drop_all = "--drop-all" in sys.argv
 
     if drop_all:
-        confirm = input("⚠️  Supprimer toutes les tables ? (oui/non) : ")
+        confirm = input("Supprimer toutes les tables ? (oui/non) : ")
         if confirm.strip().lower() != "oui":
             print("Annulé.")
             sys.exit(0)

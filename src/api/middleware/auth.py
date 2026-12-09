@@ -28,7 +28,7 @@ PUBLIC_PATHS = frozenset(
         "/redoc",
         "/openapi.json",
         "/api/v1/openapi.json",
-        "/api/v1/auth/login",
+        "/api/v1/auth/login", "/api/v1/field/agent-signup", "/api/v1/field/sms/inbound",
         "/api/v1/auth/refresh",
         "/api/v1/auth/register",
         "/favicon.ico",

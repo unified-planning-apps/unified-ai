@@ -38,7 +38,7 @@ SEUILS_SCORE = {
 
 def _facteur_saisonnalite(semaine: int) -> float:
     angle = 2 * math.pi * (semaine - 8) / 52
-    base  = 1.0 - 0.65 * math.cos(angle)
+    base  = 1.0 + 0.65 * math.cos(angle)
     if semaine <= 4:
         base += 0.15
     return max(0.15, min(1.80, base))
@@ -132,18 +132,6 @@ class MalariaWeeklyPredictor:
         meteo:       Optional[Dict] = None,
         historique:  Optional[List[Dict]] = None,
     ) -> Dict[str, Any]:
-        """
-        Prédit le niveau de risque paludisme pour une région/semaine.
-
-        Args:
-            region_code : code région (ex: "MDG-ANA")
-            semaine_iso : semaine ISO (1-52), défaut = semaine courante
-            meteo       : dict avec temp_moy_c, precipitations_mm, humidite_pct, ndvi
-            historique  : liste des observations passées pour les lags
-
-        Returns:
-            dict avec score_risque, niveau_alerte, facteurs_shap, etc.
-        """
         if semaine_iso is None:
             semaine_iso = date.today().isocalendar()[1]
 
@@ -232,13 +220,6 @@ class MalariaWeeklyPredictor:
 
     # ── SHAP ─────────────────────────────────────────────────────
     def _compute_shap(self, features: np.ndarray) -> List[Dict]:
-        """
-        Calcule les 3 facteurs SHAP principaux.
-        Gère les deux formats de sortie possibles de TreeExplainer :
-          - XGBoost multiclasse : shap_values retourne un array 3D
-            de shape (n_samples, n_features, n_classes)
-          - Ancien format liste : list de (n_samples, n_features)
-        """
         if self.explainer is None:
             return []
         try:
