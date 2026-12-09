@@ -27,11 +27,6 @@ class WeatherRepository:
 
     def __init__(self, db: AsyncSession):
         self._db = db
-
-    # ─────────────────────────────────────────────
-    # READ
-    # ─────────────────────────────────────────────
-
     async def get_history(
         self,
         region_id: str,
@@ -40,12 +35,6 @@ class WeatherRepository:
         limit: int = 365,
         offset: int = 0,
     ) -> List[Dict[str, Any]]:
-        """
-        Retourne l'historique météo journalier agrégé pour une région.
-        Appelé par :
-          - GET /meteo/historique/{region_id}
-          - src/preprocessing/feature_engineering.py (_fetch_weather_from_db)
-        """
         try:
             if isinstance(date_debut, str):
                 date_debut = date.fromisoformat(date_debut)

@@ -305,19 +305,52 @@ async def get_risque_nutrition(
                     "message": "Erreur lors de la prédiction nutrition."},
         ) from exc
 
-    prediction["recommandations"] = _generer_recommandations_nutrition(
-        score=prediction["score_risque"],
-        gam_prevu=prediction.get("gam_prevu_pct", 0),
-        features=features,
-    )
-    prediction["interventions_prioritaires"] = _get_interventions_prioritaires(
-        region_id=region_id,
-        gam_prevu=prediction.get("gam_prevu_pct", 0),
-    )
+    # Ajout region_name manquant dans le schéma Pydantic
+    REGION_NAMES = {
+        "MDG-ANA": "Analamanga", "MDG-VAK": "Vakinankaratra",
+        "MDG-ITM": "Itasy", "MDG-BMT": "Bongolava",
+        "MDG-MAT": "Matsiatra Ambony", "MDG-ATI": "Amoron'i Mania",
+        "MDG-VAT": "Vatovavy", "MDG-FIT": "Fitovinany",
+        "MDG-ANO": "Atsimo-Atsinanana", "MDG-ATS": "Atsinanana",
+        "MDG-ANA2": "Analanjirofo", "MDG-ALA": "Alaotra-Mangoro",
+        "MDG-BOE": "Boeny", "MDG-SOF": "Sofia",
+        "MDG-MEN": "Melaky", "MDG-MEN2": "Menabe",
+        "MDG-DIA": "Diana", "MDG-SAV": "Sava",
+        "MDG-IHO": "Ihorombe", "MDG-ASO": "Atsimo-Andrefana",
+        "MDG_AND": "Androy", "MDG-AAN": "Anosy",
+    }
+    prediction["region_name"] = REGION_NAMES.get(region_id, region_id)
+
+    try:
+        from src.services.ai_recommendation_service import generer_recommandations_nutrition_ia
+        ia_result = await generer_recommandations_nutrition_ia(
+            region_code   = region_id,
+            score_risque  = prediction["score_risque"],
+            niveau_risque = prediction["niveau_risque"],
+            gam_prevu_pct = prediction.get("gam_prevu_pct", 0),
+            features      = features,
+            cache         = cache,
+        )
+        prediction["recommandations"]          = ia_result.get("recommandations", [])
+        prediction["recettes_locales"]         = ia_result.get("recettes", [])
+        prediction["interventions_prioritaires"] = _get_interventions_prioritaires(
+            region_id=region_id,
+            gam_prevu=prediction.get("gam_prevu_pct", 0),
+        )
+    except Exception as e:
+        logger.warning("OpenAI nutrition échoué, fallback statique : {}", e)
+        prediction["recommandations"] = _generer_recommandations_nutrition(
+            score=prediction["score_risque"],
+            gam_prevu=prediction.get("gam_prevu_pct", 0),
+            features=features,
+        )
+        prediction["interventions_prioritaires"] = _get_interventions_prioritaires(
+            region_id=region_id,
+            gam_prevu=prediction.get("gam_prevu_pct", 0),
+        )
 
     await cache.set(cache_key, json.dumps(prediction, default=str), ttl=86400)
     return prediction
-
 
 @router.get(
     "/disponibilite/{region_id}",

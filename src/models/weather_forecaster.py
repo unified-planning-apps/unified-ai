@@ -22,7 +22,7 @@ Horizon de prédiction : 1-30 jours
 Utilisé par :
   - src/preprocessing/feature_engineering.py (enrichissement features météo)
   - src/api/routers/weather.py (prévisions longue portée)
-  - Affinement des features pour MalariaPredictor
+  - Affinement des features pour MalariaAnnualPredictor
 """
 
 from __future__ import annotations

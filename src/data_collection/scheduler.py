@@ -409,10 +409,10 @@ def task_mettre_a_jour_predictions(
     stats = {"ok": 0, "erreur": 0, "cache_mis_a_jour": 0}
 
     try:
-        from src.models.malaria_predictor import MalariaPredictor
+        from src.models.malaria_annual_predictor import MalariaAnnualPredictor
         from src.models.nutrition_predictor import NutritionPredictor
 
-        malaria_model   = MalariaPredictor.load_latest()
+        malaria_model   = MalariaAnnualPredictor.load_latest()
         nutrition_model = NutritionPredictor.load_latest()
 
         if not malaria_model or not nutrition_model:

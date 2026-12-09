@@ -4,6 +4,7 @@ import time
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
+# from flask import app
 import redis.asyncio as aioredis
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -19,7 +20,8 @@ from services.auth_service import create_default_admin
 from config.settings import settings
 from src.api.middleware.auth import AuthMiddleware
 from src.api.middleware.rate_limiting import RateLimitMiddleware
-from src.api.routers import malaria, nutrition, predictions, reports, weather
+from src.api.routers import auth
+from src.api.routers import malaria, nutrition, predictions, reports, weather, sms
 from src.database import engine, get_redis_pool, AsyncSessionLocal
 from src.utils.logger import setup_logging
 
@@ -31,16 +33,8 @@ from src.utils.logger import setup_logging
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    """
-    Gère le cycle de vie de l'application :
-    - Connexions DB, Redis
-    - Chargement des modèles ML en mémoire
-    - Nettoyage à l'arrêt
-    """
     setup_logging()
     logger.info("Démarrage Malaria-Nutrition Predictor v{}", settings.api_version)
-
-    # ---- Startup ----
     # 1. Vérification connexion PostgreSQL
     try:
         async with engine.begin() as conn:
@@ -68,15 +62,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     # 3. Pré-chargement modèles ML (lazy via ModelRegistry)
     try:
-        from src.models.malaria_predictor import MalariaPredictor
+        from src.models.malaria_weekly_predictor import MalariaWeeklyPredictor
         from src.models.nutrition_predictor import NutritionPredictor
 
-        app.state.malaria_model = MalariaPredictor.load_latest()
+        app.state.malaria_model = MalariaWeeklyPredictor.load()
         app.state.nutrition_model = NutritionPredictor.load_latest()
         logger.info("Modèles ML chargés en mémoire")
     except FileNotFoundError:
         logger.warning(
-            "⚠️  Aucun modèle pré-entraîné trouvé — mode dégradé activé"
+            "Aucun modèle pré-entraîné trouvé — mode dégradé activé"
         )
         app.state.malaria_model = None
         app.state.nutrition_model = None
@@ -225,6 +219,9 @@ def create_application() -> FastAPI:
     # Enregistrement des routers
     # ------------------------------------------------------------------
     API_PREFIX = f"/api/{settings.api_version}"
+    from src.fieldops.router import router as fieldops_router
+    app.include_router(fieldops_router, prefix=f"{API_PREFIX}/field", tags=["Field operations"])
+
 
     app.include_router(
         weather.router,
@@ -255,6 +252,11 @@ def create_application() -> FastAPI:
         reports.router,
         prefix=f"{API_PREFIX}/rapports",
         tags=["Rapports"],
+    )
+    app.include_router(
+        sms.router,
+        prefix=f"{API_PREFIX}",
+        tags=["SMS"],
     )
 
     # ------------------------------------------------------------------

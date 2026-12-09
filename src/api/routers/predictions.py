@@ -230,100 +230,103 @@ async def get_prediction_combinee(
         logger.debug("Cache HIT prédiction combinée — {}", region_id)
         return json.loads(cached)
 
+    import json as _json
+    from datetime import date as _date
+    from pathlib import Path as _Path
+
+    # ── Métadonnées région ────────────────────────────────────────
+    with _Path("config/regions_metadata.json").open() as f:
+        meta = _json.load(f)
+    region_meta = next((r for r in meta["regions"] if r["id"] == region_id), {})
+    population = region_meta.get("population_2023", 0)
+
+    # ── Paludisme : modèle hebdomadaire (pas de DHIS2, pas de réseau) ──
     try:
-        from src.preprocessing.feature_engineering import FeatureEngineer
-        engineer = FeatureEngineer(db)
-
-        # Features parallèles
-        malaria_features = await engineer.build_malaria_features(region_id)
-        nutrition_features = await engineer.build_nutrition_features(region_id)
-
+        semaine_iso = _date.today().isocalendar()[1]
+        mal_raw = malaria_model.predict_region(
+            region_code=region_id, semaine_iso=semaine_iso
+        )
     except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail={"code": "FEATURES_ERREUR",
-                    "message": f"Erreur préparation données : {exc}"},
-        ) from exc
-
-    # Prédictions
-    try:
-        mal_pred = malaria_model.predict(malaria_features, horizon_days=horizon_jours)
-        nut_pred = nutrition_model.predict(nutrition_features, horizon_days=horizon_jours)
-    except Exception as exc:
+        logger.error("Erreur prédiction malaria combinée {} : {}", region_id, exc)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail={"code": "PREDICTION_ERREUR",
-                    "message": f"Erreur modèles ML : {exc}"},
+                    "message": "Erreur modèle paludisme."},
         ) from exc
 
-    # Score composite pondéré
-    score_composite = (
-        0.60 * mal_pred["score_risque"] + 0.40 * nut_pred["score_risque"]
-    )
+    mal_score = mal_raw["score_risque"]
+    mal_niveau = mal_raw["niveau_alerte"]
+    mal_recs = [
+        f"Facteur principal : {f['feature'].replace('_', ' ')}"
+        for f in mal_raw.get("facteurs_shap", [])[:2]
+    ]
 
-    # Couleur d'alerte
+    # ── Nutrition : features locales, sans API externe ────────────
+    # Même source que /nutrition/risque : FeatureEngineer + modèle RF+MLP.
+    try:
+        from src.preprocessing.feature_engineering import FeatureEngineer
+        engineer = FeatureEngineer(db)
+        nutrition_features = await engineer.build_nutrition_features(region_id)
+        nut_pred = nutrition_model.predict(
+            nutrition_features, horizon_days=horizon_jours
+        )
+    except Exception as exc:
+        logger.error("Erreur prédiction nutrition combinée {} : {}", region_id, exc)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={"code": "PREDICTION_ERREUR",
+                    "message": "Erreur modèle nutrition."},
+        ) from exc
+
+    # ── Score composite pondéré (60 % paludisme / 40 % nutrition) ──
+    score_composite = 0.60 * mal_score + 0.40 * nut_pred["score_risque"]
     couleur, niveau = _score_vers_couleur(score_composite)
 
-    # Top facteurs risque fusionnés
     top_facteurs = _fusionner_top_facteurs(
-        shap_malaria=mal_pred.get("top_contributeurs", []),
+        shap_malaria=[
+            {"nom": f["feature"], "contribution_pct": f["importance"],
+             "shap_value": f["importance"], "modele": "paludisme"}
+            for f in mal_raw.get("facteurs_shap", [])
+        ],
         shap_nutrition=nut_pred.get("facteurs_contributeurs", []),
     )
 
-    # Recommandations prioritaires
     recommandations = _prioriser_recommandations(
-        mal_recs=mal_pred.get("recommandations", []),
+        mal_recs=mal_recs,
         nut_recs=nut_pred.get("recommandations", []),
         score_composite=score_composite,
         limit=5,
     )
-
-    # Données région pour population
-    import json as _json
-    from pathlib import Path
-    with Path("config/regions_metadata.json").open() as f:
-        meta = _json.load(f)
-    region_meta = next(
-        (r for r in meta["regions"] if r["id"] == region_id), {}
-    )
-    population = region_meta.get("population_2023", 0)
 
     prediction = PredictionCombinee(
         region_id=region_id,
         region_name=region_meta.get("name", region_id),
         date_prediction=datetime.utcnow(),
         horizon_jours=horizon_jours,
-        score_paludisme=mal_pred["score_risque"],
-        niveau_paludisme=mal_pred["niveau_risque"],
+        score_paludisme=mal_score,
+        niveau_paludisme=mal_niveau.lower(),
         score_nutrition=nut_pred["score_risque"],
         niveau_nutrition=nut_pred["niveau_risque"],
         score_composite=round(score_composite, 4),
         niveau_alerte_global=niveau,
         couleur_carte=couleur,
-        cas_paludisme_prevus_14j=mal_pred.get("cas_prevus_14j", 0),
+        cas_paludisme_prevus_14j=int(mal_score * population * 0.001),
         gam_prevu_pct=nut_pred.get("gam_prevu_pct", 0),
         population_a_risque=int(population * score_composite),
         enfants_vulnerables=int(population * 0.17 * nut_pred["score_risque"]),
-        temperature_prevue_c=malaria_features.get("temperature_moy_c", 0),
-        precipitations_prevues_mm=malaria_features.get("precipitations_7j_mm", 0),
+        temperature_prevue_c=nutrition_features.get("temperature_moy_c", 0),
+        precipitations_prevues_mm=nutrition_features.get("precipitations_7j_mm", 0),
         top_facteurs_risque=top_facteurs,
         recommandations_prioritaires=recommandations,
-        niveau_confiance=min(
-            mal_pred.get("fiabilite_modele", 0.8),
-            nut_pred.get("fiabilite_modele", 0.8),
-        ),
+        niveau_confiance=nut_pred.get("fiabilite_modele", 0.8),
     )
 
-    # Sauvegarde en DB (async, non bloquant)
-    result_dict = prediction.model_dump()
     await cache.set(
         cache_key,
-        json.dumps(result_dict, default=str),
+        json.dumps(prediction.model_dump(), default=str),
         ttl=86400,
     )
-
     return prediction
-
 
 @router.post(
     "/batch",

@@ -50,7 +50,7 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 from loguru import logger
 
-from src.models.malaria_predictor import MALARIA_FEATURE_NAMES
+from src.models.malaria_annual_predictor import MALARIA_FEATURE_NAMES
 from src.models.nutrition_predictor import NUTRITION_FEATURE_NAMES
 from src.preprocessing.geo_processor import GeoProcessor
 from src.preprocessing.health_processor import HealthProcessor
@@ -99,7 +99,7 @@ class FeatureEngineer:
         target_date: Optional[date] = None,
     ) -> Dict[str, Any]:
         """
-        Construit le vecteur de features pour MalariaPredictor.
+        Construit le vecteur de features pour MalariaAnnualPredictor.
 
         Retourne un dict avec EXACTEMENT les 26 clés de MALARIA_FEATURE_NAMES.
         Toute clé manquante est imputée à 0.0.
@@ -187,7 +187,7 @@ class FeatureEngineer:
           - Lags GAM/SAM (enquêtes SMART → DB)
           - FCS, HDDS, rCSI (WFP VAM → DB)
           - Prix alimentaires normalisés (WFP → DB)
-          - Score paludisme (feature croisée MalariaPredictor)
+          - Score paludisme (feature croisée MalariaAnnualPredictor)
           - Soudure et vulnérabilité (profil régional)
           - Météo et géographie
         """

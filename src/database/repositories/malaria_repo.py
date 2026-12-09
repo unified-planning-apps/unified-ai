@@ -26,7 +26,7 @@ from typing import Any, Dict, List, Optional
 from loguru import logger
 from sqlalchemy import and_, desc, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
-
+from sqlalchemy import case
 from src.database.models import EpidemioAlert, MalariaCase
 
 
@@ -357,7 +357,7 @@ class MalariaRepository:
                 .order_by(
                     # Priorité : crise > urgence > alerte > surveillance
                     desc(
-                        func.case(
+                        case(
                             (EpidemioAlert.severite == "crise", 4),
                             (EpidemioAlert.severite == "urgence", 3),
                             (EpidemioAlert.severite == "alerte", 2),

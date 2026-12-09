@@ -98,7 +98,7 @@ def train_malaria_model(
     date_debut = date_debut or date_fin - timedelta(days=730)
 
     logger.info(
-        "🧠 Début entraînement MalariaPredictor — période {} → {}",
+        "🧠 Début entraînement MalariaAnnualPredictor — période {} → {}",
         date_debut, date_fin
     )
 
@@ -151,10 +151,10 @@ def train_malaria_model(
             logger.info("✅ Hyperparamètres optimisés : {}", xgb_params)
 
         # ── 5. Entraînement ───────────────────────────────────────
-        logger.info("🏋️  Entraînement MalariaPredictor...")
-        from src.models.malaria_predictor import MalariaPredictor
+        logger.info("🏋️  Entraînement MalariaAnnualPredictor...")
+        from src.models.malaria_annual_predictor import MalariaAnnualPredictor
 
-        model = MalariaPredictor()
+        model = MalariaAnnualPredictor()
         if xgb_params:
             model.XGB_CLF_PARAMS.update(xgb_params)
 
@@ -341,7 +341,7 @@ def _generer_donnees_synthetiques_malaria() -> Tuple[np.ndarray, np.ndarray, lis
     Génère un dataset synthétique réaliste pour l'entraînement en l'absence de données réelles.
     Corrélations calquées sur l'épidémiologie du paludisme à Madagascar.
     """
-    from src.models.malaria_predictor import MALARIA_FEATURE_NAMES
+    from src.models.malaria_annual_predictor import MALARIA_FEATURE_NAMES
 
     np.random.seed(42)
     n = 3000
@@ -465,7 +465,7 @@ def _cross_validate_malaria(
     """
     from sklearn.model_selection import GroupKFold, StratifiedKFold
     from sklearn.metrics import roc_auc_score
-    from src.models.malaria_predictor import MalariaPredictor
+    from src.models.malaria_annual_predictor import MalariaAnnualPredictor
 
     n = len(X)
     if meta and len(meta) == n:
@@ -500,7 +500,7 @@ def _cross_validate_malaria(
             X_val_sc = sc.transform(X_val)
 
             # Entraînement fold
-            fold_model = MalariaPredictor()
+            fold_model = MalariaAnnualPredictor()
             fold_model._build_model()
             fold_model.fit(
                 X_tr_sc, y_tr,
@@ -605,7 +605,7 @@ def _log_mlflow_malaria(
             if model_path:
                 mlflow.log_artifact(model_path, artifact_path="model")
 
-            mlflow.set_tag("modele", "MalariaPredictor")
+            mlflow.set_tag("modele", "MalariaAnnualPredictor")
             mlflow.set_tag("framework", "XGBoost")
             mlflow.set_tag("version", model.MODEL_VERSION)
 
@@ -657,7 +657,7 @@ def _generate_version() -> str:
 
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Entraînement MalariaPredictor XGBoost"
+        description="Entraînement MalariaAnnualPredictor XGBoost"
     )
     parser.add_argument(
         "--date-debut",
